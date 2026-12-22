@@ -15,7 +15,7 @@ services:
   # 转发到宿主机上游 SOCKS5 代理（端口在 proxy/sing-box.json 中配置）。
   # desktop 容器本身仍无 NET_ADMIN / SYS_ADMIN / SYS_TIME 权限。
   net:
-    image: ghcr.io/sagernet/sing-box:latest
+    image: ghcr.io/sagernet/sing-box:${SINGBOX_VERSION:-v1.14.10}
     # 每套各不相同、看起来像真实电脑的主机名；由启动脚本首次运行时随机生成写进 env 文件
     hostname: ${BOX_HOSTNAME:?请在 env 文件里设置 BOX_HOSTNAME（mac/start.command 会自动生成）}
     extra_hosts:
@@ -43,6 +43,7 @@ services:
         https_proxy: ${PROXY_URL:-}
         NO_PROXY: localhost,127.0.0.1,::1
         no_proxy: localhost,127.0.0.1,::1
+        BASE_IMAGE: ${BASE_IMAGE:-lscr.io/linuxserver/webtop:debian-xfce}
     image: ${DESKTOP_IMAGE:-goldcage-desktop:latest}
     network_mode: "service:net"
     depends_on:
@@ -75,6 +76,14 @@ services:
       SELKIES_MAC_CMD_AS_CTRL: "true"
       # 浏览器标签页标题和"安装为 App"时的名字。容器里的进程也能读到它，所以默认用通用名字
       TITLE: ${UI_TITLE:-Desktop}
+      # 网页桌面登录验证（强烈建议在 .env 里设置 DESKTOP_USER/DESKTOP_PASSWORD 后启用；
+      # 留空则沿用底座默认的无验证模式，仅靠 127.0.0.1 绑定保护）
+      CUSTOM_USER: ${DESKTOP_USER:-}
+      PASSWORD: ${DESKTOP_PASSWORD:-}
+      # 只允许本机回环来源访问桌面，拒绝任意来源（改了 DESKTOP_PORT 时同步在 .env 设置 SELKIES_ALLOWED_ORIGINS）
+      SELKIES_ALLOWED_ORIGINS: ${SELKIES_ALLOWED_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
+      # 默认关闭 Selkies 命令通道（本机程序可借它在容器内执行命令）；确需使用时在 .env 设为 true
+      SELKIES_COMMAND_ENABLED: ${SELKIES_COMMAND_ENABLED:-false}
       # 作者自用开关（见 desktop/root/usr/local/lib/notice.sh）；其他人留空即可，署名声明会正常显示
       LICENSE_KEY: ${LICENSE_KEY:-}
       # 硬件身份（DMI）、machine-id 不再通过环境变量传入：由 10-identity 首次启动时随机生成，存在数据卷里

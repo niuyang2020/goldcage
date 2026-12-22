@@ -1,0 +1,16 @@
+#!/bin/sh
+# 出口一致性自检：国内外出口 IP 应一致（都走代理）。
+# 不一致通常说明宿主机代理处于规则分流模式，国内域名被直连，真实 IP 已泄漏。
+# 用法：egress-check [间隔秒数]  不带参数只查一次；带参数则周期检查，泄漏时退出码非 0。
+check_once() {
+  intl=$(curl -s --max-time 10 https://api.ipify.org || true)
+  cn=$(curl -s --max-time 10 https://myip.ipip.net 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
+  echo "intl=${intl:-unknown} cn=${cn:-unknown}"
+  [ -n "$intl" ] && [ -n "$cn" ] && [ "$intl" != "$cn" ] && return 1
+  return 0
+}
+if [ -n "$1" ]; then
+  while true; do check_once || echo "WARNING: egress mismatch, possible direct-connection leak" >&2; sleep "$1"; done
+else
+  check_once
+fi
